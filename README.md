@@ -1,57 +1,79 @@
 # EC サイト - Ports & Adapters 実装
 
-## 実装したもの
-
 Spring Boot + JPA + Maven で **Ports and Adapters（Hexagonal Architecture）** を使ったECサイトのデモ実装。
 
 ---
 
-## パッケージ構成（依存の向きが全て内側）
+## パッケージ構成（Core / Feature 分離 + 依存の向きが全て内側）
 
 ```
 src/main/java/com/example/ec/
 │
-├── domain/                          ← ★ ドメイン層（Spring/JPA 完全非依存）
-│   ├── model/
-│   │   ├── Product.java             # 商品（Aggregate Root）- @Entity なし
-│   │   ├── Order.java               # 注文（Aggregate Root）- @Entity なし
-│   │   ├── OrderItem.java           # 注文明細
-│   │   ├── OrderStatus.java         # 注文ステータス
-│   │   ├── Money.java               # 金額（Value Object）
-│   │   ├── ProductId.java           # 商品ID（Value Object）
-│   │   └── OrderId.java             # 注文ID（Value Object）
-│   └── exception/
-│       ├── InsufficientStockException.java
-│       ├── OrderNotFoundException.java
-│       └── ProductNotFoundException.java
+├── core/                                ← ★ 共通基盤（Feature 非依存）
+│   ├── domain/model/
+│   │   └── Money.java                  # 共通 Value Object
+│   ├── adapter/in/web/
+│   │   └── GlobalExceptionHandler.java # 横断的エラーハンドラ
+│   └── config/
+│       └── DataInitializer.java        # サンプルデータ初期化
 │
-├── application/                     ← アプリケーション層（Ports 定義）
-│   ├── port/
-│   │   ├── in/                      ← Inbound Ports（Use Case I/F）
-│   │   │   ├── PlaceOrderUseCase.java
-│   │   │   ├── GetOrderUseCase.java
-│   │   │   └── GetProductUseCase.java
-│   │   └── out/                     ← Outbound Ports（Repository I/F）
-│   │       ├── OrderRepository.java
-│   │       └── ProductRepository.java
-│   ├── service/                     ← Use Case 実装
-│   │   ├── OrderService.java
-│   │   └── ProductService.java
-│   └── dto/
-│       └── PlaceOrderCommand.java
+├── feature/
+│   ├── order/                           ← 注文 Feature（独立した P&A 構造）
+│   │   ├── domain/
+│   │   │   ├── model/
+│   │   │   │   ├── Order.java          # 注文（Aggregate Root）- @Entity なし
+│   │   │   │   ├── OrderItem.java      # 注文明細
+│   │   │   │   ├── OrderStatus.java    # 注文ステータス
+│   │   │   │   └── OrderId.java        # 注文ID（Value Object）
+│   │   │   └── exception/
+│   │   │       └── OrderNotFoundException.java
+│   │   ├── application/
+│   │   │   ├── port/
+│   │   │   │   ├── in/                 ← Inbound Ports（Use Case I/F）
+│   │   │   │   │   ├── PlaceOrderUseCase.java
+│   │   │   │   │   └── GetOrderUseCase.java
+│   │   │   │   └── out/                ← Outbound Ports（Repository I/F）
+│   │   │   │       └── OrderRepository.java
+│   │   │   ├── service/
+│   │   │   │   └── OrderService.java   # Use Case 実装
+│   │   │   └── dto/
+│   │   │       └── PlaceOrderCommand.java
+│   │   └── adapter/
+│   │       ├── in/web/                 ← Inbound Adapter（REST Controller）
+│   │       │   ├── OrderController.java
+│   │       │   └── dto/  (Request/Response DTO)
+│   │       └── out/persistence/        ← Outbound Adapter（JPA 実装）
+│   │           ├── OrderPersistenceAdapter.java
+│   │           ├── entity/  (@Entity はここだけ)
+│   │           ├── repository/  (Spring JpaRepository)
+│   │           └── mapper/  (Domain ↔ JPA Entity 変換)
+│   │
+│   └── product/                         ← 商品 Feature（独立した P&A 構造）
+│       ├── domain/
+│       │   ├── model/
+│       │   │   ├── Product.java        # 商品（Aggregate Root）- @Entity なし
+│       │   │   └── ProductId.java      # 商品ID（Value Object）
+│       │   └── exception/
+│       │       ├── ProductNotFoundException.java
+│       │       └── InsufficientStockException.java
+│       ├── application/
+│       │   ├── port/in/
+│       │   │   └── GetProductUseCase.java
+│       │   ├── port/out/
+│       │   │   └── ProductRepository.java
+│       │   └── service/
+│       │       └── ProductService.java
+│       └── adapter/
+│           ├── in/web/
+│           │   ├── ProductController.java
+│           │   └── dto/  (ProductResponse DTO)
+│           └── out/persistence/
+│               ├── ProductPersistenceAdapter.java
+│               ├── entity/  (@Entity はここだけ)
+│               ├── repository/  (Spring JpaRepository)
+│               └── mapper/  (Domain ↔ JPA Entity 変換)
 │
-└── adapter/
-    ├── in/web/                      ← Inbound Adapter（REST Controller）
-    │   ├── OrderController.java
-    │   ├── ProductController.java
-    │   ├── GlobalExceptionHandler.java
-    │   └── dto/  (Request/Response DTO)
-    └── out/persistence/             ← Outbound Adapter（JPA 実装）
-        ├── ProductPersistenceAdapter.java
-        ├── OrderPersistenceAdapter.java
-        ├── entity/  (@Entity はここだけ)
-        ├── repository/  (Spring JpaRepository)
-        └── mapper/  (Domain ↔ JPA Entity 変換)
+└── EcCleanArchApplication.java
 ```
 
 ---
